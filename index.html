@@ -170,7 +170,7 @@ details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;alig
 <div class="card">
   <h3>Coach voice</h3>
   <div class="row"><select id="vSel" aria-label="Coach voice"></select><button id="vTest">Test</button></div>
-  <p class="note" id="vNote" style="margin-top:8px">Each coach uses a male voice from your device with their own pace and depth: the Operator calm and measured, the Grinder deep and slow, the Hustler fast. Your phone and laptop have different voices, so pick one on each.</p>
+  <p class="note" id="vNote" style="margin-top:8px">The coach lines and starter affirmations come with built-in male voices that work the same on every device, even offline: the Operator calm, the Grinder slow and deep, the Hustler fast. Anything you write yourself (new affirmations, your next move, your evidence file) is read by your device's voice. For that to be male on Android, go to Settings, search Text-to-speech, open Google speech engine, English (US), and pick a male voice. Choose a device voice here only if you prefer it to the built-in ones.</p>
 </div>
   <div class="card">
     <h3>Your recorded voices</h3>
@@ -278,26 +278,30 @@ function autoMale(){const vs=enVoices();return vs.find(v=>MALE.test(v.name)&&!/f
 function webVoice(){const p=lsGet('kg-voice');if(p==='claude')return null;if(p){const v=enVoices().find(v=>v.name===p);if(v)return v}return autoMale()}
 let curAudio=null,playTok=0;
 const recs=new Map();
-function playUrl(url){return new Promise(r=>{try{if(curAudio)curAudio.pause();const a=new Audio(url);curAudio=a;a.onended=a.onerror=()=>{if(curAudio===a)curAudio=null;r()};a.play().catch(()=>r())}catch(e){r()}})}
+let bundled=new Set();
+(window.fetch?fetch('voice/list.json'):Promise.reject()).then(r=>r.ok?r.json():[]).then(a=>{bundled=new Set(a)}).catch(()=>{});
+const builtIn=()=>!lsGet('kg-voice');
+function playUrl(url){return new Promise(r=>{try{if(curAudio)curAudio.pause();const a=new Audio(url);curAudio=a;a.onended=()=>{if(curAudio===a)curAudio=null;r(true)};a.onerror=()=>{if(curAudio===a)curAudio=null;r(false)};a.play().catch(()=>r(false))}catch(e){r(false)}})}
 async function speak(text,voice,btn,key){
   setSpeaking(btn||null);
   const d=DELIVERY[voice]||{rate:1,pitch:.85};
-  if(key&&recs.has(key)){await playUrl(recs.get(key));if(speakingBtn===btn)setSpeaking(null);return}
+  if(key&&recs.has(key)&&await playUrl(recs.get(key))){if(speakingBtn===btn)setSpeaking(null);return}
+  if(key&&builtIn()&&bundled.has(key)&&await playUrl('voice/'+key+'.mp3')){if(speakingBtn===btn)setSpeaking(null);return}
   try{
     const wv=webVoice();
     if(wv||(!tts&&hasWS)){
-      await new Promise(r=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);if(wv)u.voice=wv;u.rate=d.rate;u.pitch=d.pitch;u.onend=r;u.onerror=r;speechSynthesis.speak(u)});
+      await new Promise(r=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);if(wv)u.voice=wv;u.rate=d.rate;u.pitch=wv?d.pitch:Math.max(.5,d.pitch*.8);u.onend=r;u.onerror=r;speechSynthesis.speak(u)});
     }else if(tts){await tts.speak(text,{voice,rate:d.rate,language:'en'})}
   }catch(e){}
   if(speakingBtn===btn)setSpeaking(null);
 }
 function fillVoices(){
   const vs=enVoices(),p=lsGet('kg-voice'),am=autoMale();
-  $('vSel').innerHTML=`<option value="">Auto: ${esc(am?am.name:'no male voice found')}</option>`+vs.map(v=>`<option value="${esc(v.name)}"${v.name===p?' selected':''}>${esc(v.name)}</option>`).join('')+`<option value="claude"${p==='claude'?' selected':''}>Claude voice</option>`;
+  $('vSel').innerHTML=`<option value="">Built-in male voices (recommended)</option>`+vs.map(v=>`<option value="${esc(v.name)}"${v.name===p?' selected':''}>${esc(v.name)}</option>`).join('')+`<option value="claude"${p==='claude'?' selected':''}>Claude voice</option>`;
 }
 if(hasWS){try{speechSynthesis.onvoiceschanged=fillVoices}catch(e){}}
 $('vSel').onchange=()=>{try{localStorage.setItem('kg-voice',$('vSel').value)}catch(e){}};
-$('vTest').onclick=()=>speak("Stop thinking. Pick up the phone. Let's go.",COACHES[coach].voice,$('vTest'));
+$('vTest').onclick=()=>speak("Stop thinking. Pick up the phone. Let's go.",COACHES[coach].voice,$('vTest'),'test');
 function hush(){playTok++;try{if(curAudio){curAudio.pause();curAudio=null}}catch(e){}try{tts&&tts.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}setSpeaking(null)}
 
 /* ---------- snap out ---------- */
@@ -368,7 +372,7 @@ $('aSay').onclick=()=>S.aff.length&&speak(S.aff[ai],'buttery',$('aText'),affKey(
 $('aSaid').onclick=()=>{day().reps++;save();showReps();ai++;renderAff();$('aSaid').textContent='Logged. Next one (+1 rep)'};
 $('aAll').onclick=async()=>{
   if(!S.aff.length)return;
-  if(S.aff.some(a=>recs.has(affKey(a)))){const tok=++playTok;for(let i=0;i<S.aff.length;i++){if(tok!==playTok)break;ai=i;renderAff();await speak(S.aff[i],'buttery',$('aText'),affKey(S.aff[i]))}return}
+  if(S.aff.some(a=>recs.has(affKey(a))||(builtIn()&&bundled.has(affKey(a))))){const tok=++playTok;for(let i=0;i<S.aff.length;i++){if(tok!==playTok)break;ai=i;renderAff();await speak(S.aff[i],'buttery',$('aText'),affKey(S.aff[i]))}return}
   if(tts&&!webVoice()){setSpeaking($('aText'));try{await tts.speak(S.aff.map(t=>({text:t,voice:'buttery',language:'en'})))}catch(e){}setSpeaking(null)}
   else speak(S.aff.join('. '),'buttery',$('aText'));
 };
