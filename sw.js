@@ -1,6 +1,6 @@
 // Keep Going offline worker: app files are cached so the app opens with no connection.
 // Bump VERSION when shipping changes; the app also refreshes itself in the background.
-const VERSION = 'kg-v2';
+const VERSION = 'kg-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 
 self.addEventListener('install', e => {

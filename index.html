@@ -280,7 +280,7 @@ let curAudio=null,playTok=0;
 const recs=new Map();
 let bundled=new Set();
 (window.fetch?fetch('voice/list.json'):Promise.reject()).then(r=>r.ok?r.json():[]).then(a=>{bundled=new Set(a)}).catch(()=>{});
-const builtIn=()=>!lsGet('kg-voice');
+const builtIn=()=>{const p=lsGet('kg-voice');return !p||(p==='claude'&&!tts)};
 function playUrl(url){return new Promise(r=>{try{if(curAudio)curAudio.pause();const a=new Audio(url);curAudio=a;a.onended=()=>{if(curAudio===a)curAudio=null;r(true)};a.onerror=()=>{if(curAudio===a)curAudio=null;r(false)};a.play().catch(()=>r(false))}catch(e){r(false)}})}
 async function speak(text,voice,btn,key){
   setSpeaking(btn||null);
@@ -297,7 +297,7 @@ async function speak(text,voice,btn,key){
 }
 function fillVoices(){
   const vs=enVoices(),p=lsGet('kg-voice'),am=autoMale();
-  $('vSel').innerHTML=`<option value="">Built-in male voices (recommended)</option>`+vs.map(v=>`<option value="${esc(v.name)}"${v.name===p?' selected':''}>${esc(v.name)}</option>`).join('')+`<option value="claude"${p==='claude'?' selected':''}>Claude voice</option>`;
+  $('vSel').innerHTML=`<option value="">Built-in male voices (recommended)</option>`+vs.map(v=>`<option value="${esc(v.name)}"${v.name===p?' selected':''}>${esc(v.name)}</option>`).join('')+(tts?`<option value="claude"${p==='claude'?' selected':''}>Claude voice</option>`:'');
 }
 if(hasWS){try{speechSynthesis.onvoiceschanged=fillVoices}catch(e){}}
 $('vSel').onchange=()=>{try{localStorage.setItem('kg-voice',$('vSel').value)}catch(e){}};
@@ -339,7 +339,7 @@ $('count').onclick=()=>{
   const mv=$('move').value.trim();let n=5;
   const step=()=>{
     if(n>0){drawDial(n,mv?'then: '+mv:'then move');$('ring').style.strokeDashoffset=C*(1-n/5);n--;setTimeout(step,1000)}
-    else{drawDial('GO',mv||'Move now');$('ring').style.strokeDashoffset=0;speak(mv?'Go. '+mv:'Go. Move now.',COACHES[coach].voice,null,mv?null:'go');setTimeout(()=>{counting=false;showReps()},4000)}
+    else{drawDial('GO',mv||'Move now');$('ring').style.strokeDashoffset=0;speak('Go. Move now.',COACHES[coach].voice,null,'go');setTimeout(()=>{counting=false;showReps()},4000)}
   };step();
 };
 $('did').onclick=()=>{
@@ -488,7 +488,7 @@ loadRecs();
 /* ---------- capabilities ---------- */
 (async()=>{
   const c=window.claude;if(!c||!c.use)return;
-  c.use('tts').then(t=>{tts=t;if(t&&t.onState)t.onState(({state})=>{if(state==='idle')setSpeaking(null)})}).catch(()=>{});
+  c.use('tts').then(t=>{tts=t;fillVoices();if(t&&t.onState)t.onState(({state})=>{if(state==='idle')setSpeaking(null)})}).catch(()=>{});
   c.use('sample').then(s=>{sample=s;if(s)$('talk').hidden=false}).catch(()=>{});
   try{
     const [db,user]=await Promise.all([c.use('db'),c.use('user')]);
