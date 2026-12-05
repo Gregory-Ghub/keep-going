@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Keep Going</title>
+<meta name="theme-color" content="#e2261c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -63,10 +67,13 @@ ul.list li button{min-height:40px;padding:4px 10px;background:transparent;border
 .week div{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:4px;font-size:13px;color:var(--mute)}
 .week i{display:block;width:100%;background:var(--red);border-radius:6px 6px 2px 2px;min-height:3px}
 .week em{font-style:normal;color:var(--ink);font-weight:800}
-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:1.5px solid var(--edge);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1.5px solid var(--edge);background:var(--bg);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav button{border:0;border-radius:0;background:transparent;min-height:58px;font-weight:800;color:var(--mute)}
 nav button[aria-selected=true]{color:var(--red);box-shadow:inset 0 3px 0 var(--red)}
 .note{font-size:13px;color:var(--mute);margin:0}
+.script{width:100%;min-height:220px;font-size:14px;line-height:1.45}
+details summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.ok{color:var(--red);font-weight:800}
 .speaking{animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.55}}
 @media(prefers-reduced-motion:reduce){.speaking{animation:none}}
@@ -153,11 +160,40 @@ nav button[aria-selected=true]{color:var(--red);box-shadow:inset 0 3px 0 var(--r
   </div>
 </section>
 
+<section id="v-set" hidden aria-labelledby="h-set">
+  <h2 id="h-set">Settings</h2>
+  <div class="card" id="instCard">
+    <h3>Install on this device</h3>
+    <div class="row"><button class="go" id="inst" style="width:auto;padding-inline:22px" hidden>Install Keep Going</button></div>
+    <p class="note" id="instNote">On Android: open the browser menu (⋮) and tap Install app or Add to Home screen. On Windows in Edge or Chrome: click the install icon at the right of the address bar. After installing, it opens like a normal app and works offline.</p>
+  </div>
 <div class="card">
   <h3>Coach voice</h3>
   <div class="row"><select id="vSel" aria-label="Coach voice"></select><button id="vTest">Test</button></div>
   <p class="note" id="vNote" style="margin-top:8px">Each coach uses a male voice from your device with their own pace and depth: the Operator calm and measured, the Grinder deep and slow, the Hustler fast. Your phone and laptop have different voices, so pick one on each.</p>
 </div>
+  <div class="card">
+    <h3>Your recorded voices</h3>
+    <p class="note" style="margin-bottom:10px">Recordings you add here play instead of the computer voice. Each MP3 must be named exactly as in the script below. They're stored on this device only, so add them on your phone and on your laptop.</p>
+    <p id="recCount" style="margin:0 0 10px;font-weight:600"></p>
+    <div class="row" style="margin-bottom:10px">
+      <label class="go" for="recIn" style="display:inline-flex;align-items:center;justify-content:center;border-radius:12px;width:auto;padding:0 20px;cursor:pointer">Add MP3 files</label>
+      <input type="file" id="recIn" accept="audio/*,.mp3,.wav,.m4a,.ogg" multiple style="position:absolute;width:1px;height:1px;opacity:0">
+      <button id="recCopy">Copy script</button>
+      <button id="recClear">Remove all recordings</button>
+    </div>
+    <p class="note" id="recMsg" aria-live="polite"></p>
+    <details><summary>Show the recording script</summary><textarea class="script" id="recScript" readonly></textarea></details>
+  </div>
+  <div class="card">
+    <h3>Backup and move your data</h3>
+    <p class="note" style="margin-bottom:10px">Your affirmations, wins and counts are saved on this device. To move them to your other device, copy the backup code here and paste it there. Recordings aren't included.</p>
+    <div class="row" style="margin-bottom:8px"><button id="bkCopy">Copy backup code</button><button id="bkLoad">Restore from code</button></div>
+    <textarea id="bkText" placeholder="Paste a backup code here, then tap Restore from code."></textarea>
+    <p class="note" id="bkMsg" aria-live="polite" style="margin-top:6px"></p>
+  </div>
+</section>
+
 <p class="note" id="sync">Saved on this device.</p>
 <p class="note">The three coaches are original characters written in the style of tough-love sales and mindset coaches. Their lines are not quotes from, or the voices of, any real person.</p>
 </div>
@@ -166,6 +202,7 @@ nav button[aria-selected=true]{color:var(--red);box-shadow:inset 0 3px 0 var(--r
   <button role="tab" data-v="snap" aria-selected="true">Snap out</button>
   <button role="tab" data-v="aff" aria-selected="false">Affirm</button>
   <button role="tab" data-v="score" aria-selected="false">Scoreboard</button>
+  <button role="tab" data-v="set" aria-selected="false">Settings</button>
 </nav>
 
 <script>
@@ -239,9 +276,13 @@ const lsGet=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}};
 function enVoices(){try{return hasWS?speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)):[]}catch(e){return[]}}
 function autoMale(){const vs=enVoices();return vs.find(v=>MALE.test(v.name)&&!/female/i.test(v.name)&&/natural|online/i.test(v.name))||vs.find(v=>MALE.test(v.name)&&!/female/i.test(v.name))||null}
 function webVoice(){const p=lsGet('kg-voice');if(p==='claude')return null;if(p){const v=enVoices().find(v=>v.name===p);if(v)return v}return autoMale()}
-async function speak(text,voice,btn){
+let curAudio=null,playTok=0;
+const recs=new Map();
+function playUrl(url){return new Promise(r=>{try{if(curAudio)curAudio.pause();const a=new Audio(url);curAudio=a;a.onended=a.onerror=()=>{if(curAudio===a)curAudio=null;r()};a.play().catch(()=>r())}catch(e){r()}})}
+async function speak(text,voice,btn,key){
   setSpeaking(btn||null);
   const d=DELIVERY[voice]||{rate:1,pitch:.85};
+  if(key&&recs.has(key)){await playUrl(recs.get(key));if(speakingBtn===btn)setSpeaking(null);return}
   try{
     const wv=webVoice();
     if(wv||(!tts&&hasWS)){
@@ -257,7 +298,7 @@ function fillVoices(){
 if(hasWS){try{speechSynthesis.onvoiceschanged=fillVoices}catch(e){}}
 $('vSel').onchange=()=>{try{localStorage.setItem('kg-voice',$('vSel').value)}catch(e){}};
 $('vTest').onclick=()=>speak("Stop thinking. Pick up the phone. Let's go.",COACHES[coach].voice,$('vTest'));
-function hush(){try{tts&&tts.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}setSpeaking(null)}
+function hush(){playTok++;try{if(curAudio){curAudio.pause();curAudio=null}}catch(e){}try{tts&&tts.stop()}catch(e){}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}setSpeaking(null)}
 
 /* ---------- snap out ---------- */
 let sit='over',coach='op',cur='';
@@ -270,11 +311,12 @@ chips($('coaches'),COACHES,()=>coach,k=>coach=k);
 function hit(){
   const pool=LINES[sit][coach].filter(l=>l!==cur);
   cur=pool[Math.floor(Math.random()*pool.length)];
-  $('out').hidden=false;$('oWho').textContent=COACHES[coach].name+' · '+SITS[sit].toLowerCase();$('oLine').textContent=cur;
-  speak(cur,COACHES[coach].voice,$('oLine'));
+  $('out').hidden=false;$('oWho').textContent=COACHES[coach].name+' · '+SITS[sit];$('oLine').textContent=cur;
+  speak(cur,COACHES[coach].voice,$('oLine'),lineKey());
 }
+const lineKey=()=>coach+'-'+sit+'-'+(LINES[sit][coach].indexOf(cur)+1);
 $('hit').onclick=hit;$('again').onclick=hit;
-$('replay').onclick=()=>cur&&speak(cur,COACHES[coach].voice,$('oLine'));
+$('replay').onclick=()=>cur&&speak(cur,COACHES[coach].voice,$('oLine'),lineKey());
 $('hush').onclick=hush;
 
 const C=540.35;
@@ -293,7 +335,7 @@ $('count').onclick=()=>{
   const mv=$('move').value.trim();let n=5;
   const step=()=>{
     if(n>0){drawDial(n,mv?'then: '+mv:'then move');$('ring').style.strokeDashoffset=C*(1-n/5);n--;setTimeout(step,1000)}
-    else{drawDial('GO',mv||'Move now');$('ring').style.strokeDashoffset=0;speak(mv?'Go. '+mv:'Go. Move now.',COACHES[coach].voice);setTimeout(()=>{counting=false;showReps()},4000)}
+    else{drawDial('GO',mv||'Move now');$('ring').style.strokeDashoffset=0;speak(mv?'Go. '+mv:'Go. Move now.',COACHES[coach].voice,null,mv?null:'go');setTimeout(()=>{counting=false;showReps()},4000)}
   };step();
 };
 $('did').onclick=()=>{
@@ -321,10 +363,12 @@ $('aAdd').onclick=()=>{const v=$('aNew').value.trim();if(!v)return;S.aff.push(v)
 $('aNew').onkeydown=e=>{if(e.key==='Enter')$('aAdd').click()};
 $('aPrev').onclick=()=>{ai--;renderAff()};
 $('aNext').onclick=()=>{ai++;renderAff()};
-$('aSay').onclick=()=>S.aff.length&&speak(S.aff[ai],'buttery',$('aText'));
+const affKey=t=>{let h=0;for(const ch of t.trim().toLowerCase())h=(h*31+ch.charCodeAt(0))>>>0;return 'aff-'+h.toString(36)};
+$('aSay').onclick=()=>S.aff.length&&speak(S.aff[ai],'buttery',$('aText'),affKey(S.aff[ai]));
 $('aSaid').onclick=()=>{day().reps++;save();showReps();ai++;renderAff();$('aSaid').textContent='Logged. Next one (+1 rep)'};
 $('aAll').onclick=async()=>{
   if(!S.aff.length)return;
+  if(S.aff.some(a=>recs.has(affKey(a)))){const tok=++playTok;for(let i=0;i<S.aff.length;i++){if(tok!==playTok)break;ai=i;renderAff();await speak(S.aff[i],'buttery',$('aText'),affKey(S.aff[i]))}return}
   if(tts&&!webVoice()){setSpeaking($('aText'));try{await tts.speak(S.aff.map(t=>({text:t,voice:'buttery',language:'en'})))}catch(e){}setSpeaking(null)}
   else speak(S.aff.join('. '),'buttery',$('aText'));
 };
@@ -355,12 +399,12 @@ $('wRead').onclick=()=>{
 /* ---------- tabs ---------- */
 function show(v){
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));
-  ['snap','aff','score'].forEach(x=>$('v-'+x).hidden=x!==v);
-  if(v==='aff')renderAff();if(v==='score')renderScore();
+  ['snap','aff','score','set'].forEach(x=>$('v-'+x).hidden=x!==v);
+  if(v==='aff')renderAff();if(v==='score')renderScore();if(v==='set')renderRec();
   if(location.hash.slice(1)!==v)history.replaceState(null,'','#'+v);
 }
 document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
-show(['aff','score'].includes(location.hash.slice(1))?location.hash.slice(1):'snap');
+show(['aff','score','set'].includes(location.hash.slice(1))?location.hash.slice(1):'snap');
 showReps();renderAff();fillVoices();
 
 /* ---------- Claude talk-back ---------- */
@@ -380,6 +424,62 @@ Answer that voice directly in 3 to 4 short, punchy sentences, as spoken word (no
   }catch(e){$('tOut').textContent=e&&e.code==='rate_limited'?'Too many requests. Wait a minute, then try again.':"Couldn't reach Claude. Hit me above for a pre-written line instead."}
   $('tGo').disabled=false;
 };
+
+/* ---------- recordings (IndexedDB, this device only) ---------- */
+function idb(){return new Promise((res,rej)=>{try{const q=indexedDB.open('keep-going',1);q.onupgradeneeded=()=>q.result.createObjectStore('recs');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}})}
+async function idbDo(mode,fn){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('recs',mode);const st=tx.objectStore('recs');const out=fn(st);tx.oncomplete=()=>res(out&&out.result);tx.onerror=()=>rej(tx.error)})}
+function scriptRows(){
+  const rows=[];
+  for(const s of Object.keys(SITS))for(const c of Object.keys(COACHES))LINES[s][c].forEach((l,i)=>rows.push([c+'-'+s+'-'+(i+1),COACHES[c].name+', '+SITS[s],l]));
+  rows.push(['go','Countdown','Go. Move now.']);
+  S.aff.forEach(a=>rows.push([affKey(a),'Affirmation',a]));
+  return rows;
+}
+function renderRec(){
+  const rows=scriptRows(),have=rows.filter(r=>recs.has(r[0])).length;
+  $('recCount').textContent=`${have} of ${rows.length} lines have your recording.`;
+  $('recScript').value='KEEP GOING: recording script\nSave each line as its own MP3, named exactly as shown.\n\n'+rows.map(r=>`${r[0]}.mp3   (${r[1]})${recs.has(r[0])?'   [done]':''}\n${r[2]}`).join('\n\n');
+}
+async function loadRecs(){
+  try{const keys=await idbDo('readonly',st=>st.getAllKeys());const vals=await idbDo('readonly',st=>st.getAll());(keys||[]).forEach((k,i)=>recs.set(k,URL.createObjectURL(vals[i])))}catch(e){}
+  renderRec();
+}
+$('recIn').onchange=async e=>{
+  const known=new Set(scriptRows().map(r=>r[0])),bad=[];let n=0;
+  for(const f of e.target.files){
+    const k=f.name.toLowerCase().replace(/\.[^.]+$/,'').trim();
+    if(!known.has(k)){bad.push(f.name);continue}
+    try{await idbDo('readwrite',st=>st.put(f,k));if(recs.has(k))URL.revokeObjectURL(recs.get(k));recs.set(k,URL.createObjectURL(f));n++}catch(err){bad.push(f.name)}
+  }
+  e.target.value='';
+  $('recMsg').textContent=`Added ${n} recording${n===1?'':'s'}.`+(bad.length?` Skipped ${bad.length} whose name didn't match a line: ${bad.slice(0,5).join(', ')}${bad.length>5?'…':''}`:'');
+  renderRec();
+};
+$('recClear').onclick=async()=>{
+  if($('recClear').dataset.sure!=='1'){$('recClear').dataset.sure='1';$('recClear').textContent='Tap again to remove all';setTimeout(()=>{$('recClear').dataset.sure='';$('recClear').textContent='Remove all recordings'},4000);return}
+  try{await idbDo('readwrite',st=>st.clear())}catch(e){}
+  recs.forEach(u=>URL.revokeObjectURL(u));recs.clear();$('recClear').dataset.sure='';$('recClear').textContent='Remove all recordings';$('recMsg').textContent='All recordings removed.';renderRec();
+};
+async function copyText(t,btn,label){
+  try{await navigator.clipboard.writeText(t);btn.textContent='Copied';setTimeout(()=>btn.textContent=label,2000);return true}catch(e){return false}
+}
+$('recCopy').onclick=async()=>{renderRec();if(!await copyText($('recScript').value,$('recCopy'),'Copy script')){$('recScript').closest('details').open=true;$('recScript').select();$('recMsg').textContent='Copy blocked here. The script is selected below: copy it by hand.'}};
+
+/* ---------- backup ---------- */
+$('bkCopy').onclick=async()=>{const code=JSON.stringify(S);if(!await copyText(code,$('bkCopy'),'Copy backup code')){$('bkText').value=code;$('bkText').select();$('bkMsg').textContent='Copy blocked here. The code is selected in the box: copy it by hand.'}};
+$('bkLoad').onclick=()=>{
+  try{const d=JSON.parse($('bkText').value.trim());if(!d||!Array.isArray(d.aff)||!Array.isArray(d.wins)||typeof d.days!=='object')throw 0;
+    S={aff:d.aff.map(String),wins:d.wins.map(w=>({t:String(w.t||''),d:String(w.d||'')})),days:d.days};save();renderAff();renderScore();renderRec();$('bkText').value='';$('bkMsg').textContent='Restored.'}
+  catch(e){$('bkMsg').textContent="That code didn't work. Copy the whole backup code and try again."}
+};
+
+/* ---------- install (PWA) ---------- */
+let instEv=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('inst').hidden=false});
+$('inst').onclick=async()=>{if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;$('inst').hidden=true};
+if(window.matchMedia&&matchMedia('(display-mode: standalone)').matches){$('instNote').textContent='Installed. You are using the app version.'}
+if('serviceWorker' in navigator&&/^https:|^http:\/\/(localhost|127\.)/.test(location.href)&&!/claude\.ai|claudeusercontent/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+loadRecs();
 
 /* ---------- capabilities ---------- */
 (async()=>{
